@@ -95,3 +95,66 @@ async function create(req, res) {
     });
   }
 }
+
+async function update(req, res) {
+  try {
+    const { id } = req.params;
+    const { judul, sinopsis, tahun_terbit, penulis_id, genre_ids } = req.body;
+    const komik = await Komik.findByPk(id);
+
+    if (!komik) {
+      return res.status(404).json({
+        message: "Komik tidak ditemukan."
+      });
+    }
+
+    if (penulis_id) {
+      const penulis = await Penulis.findByPk(penulis_id);
+      if (!penulis) {
+        return res.status(404).json({
+          message: "Penulis tidak ditemukan."
+        });
+      }
+    }
+
+    await komik.update({
+      judul: judul ?? komik.judul,
+      sinopsis: sinopsis ?? komik.sinopsis,
+      tahun_terbit: tahun_terbit ?? komik.tahun_terbit,
+      penulis_id: penulis_id ?? komik.penulis_id,
+      gambar: req.file ? req.file.path : komik.gambar
+    });
+
+    if (genre_ids) {
+      const parsedGenreIds = Array.isArray(genre_ids)
+        ? genre_ids
+        : JSON.parse(genre_ids);
+
+      const genres = await Genre.findAll({
+        where: { id: parsedGenreIds }
+      });
+      await komik.setGenre(genres);
+    }
+
+    const result = await Komik.findByPk(id, {
+      include: [
+        { model: Penulis, as: "penulis" },
+        {
+          model: Genre,
+          as: "genre",
+          through: { attributes: [] }
+        }
+      ]
+    });
+
+    return res.status(200).json({
+      message: "Komik berhasil diperbarui.",
+      data: result
+    });
+  } catch (error) {
+    return res.status(500).json({
+      message: error.message
+    });
+  }
+}
+
